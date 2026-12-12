@@ -134,6 +134,7 @@ class Wait:
     token: str
     link: str = ""
     status: str = "waiting"  # or "failed": the push for it could not be sent
+    tool: str = ""  # for a blocked wait: the tool it waits on, if the harness says
 
 
 def session_key(harness: str, session: str, cwd: str) -> str:
@@ -197,15 +198,20 @@ def spawn_waiter(key: str, token: str) -> None:
     )
 
 
-def handle_event(event, harness, session="", cwd="", label="", link="", spawn=spawn_waiter) -> None:
+def handle_event(event, harness, session="", cwd="", label="", link="", tool="", spawn=spawn_waiter) -> None:
     key = session_key(harness, session, cwd)
     if event == "answered":
+        # A tool finishing ends a blocked wait only if it is the tool that was
+        # blocked: a parallel sibling call doesn't mean he answered.
+        wait = read_wait(key) if tool else None
+        if wait and wait.event in BLOCKED and wait.tool and wait.tool != tool:
+            return
         remove_wait(key)
         return
     if event not in BLOCKED | STOPPED:
         raise ValueError(f"unknown event {event!r}")
     wait = Wait(key=key, harness=harness, session=session, cwd=cwd, label=label,
-                event=event, started=time.time(), token=secrets.token_hex(8), link=link)
+                event=event, started=time.time(), token=secrets.token_hex(8), link=link, tool=tool)
     write_wait(wait)
     spawn(key, wait.token)
 
@@ -219,15 +225,18 @@ def run_waiter(key, token, cfg, now=time.time, sleep=time.sleep, presence=None, 
         wait = read_wait(key)
         if wait is None or wait.token != token or wait.status != "waiting":
             return
-        t = now()
-        p = presence(cfg)
-        verdict = decide(wait.event, wait.started, t, p, cfg)
-        if verdict == "expire":
-            remove_wait(key)
-            return
-        if verdict == "ping":
-            flush_due(cfg, t, p, sender)
-            return
+        try:
+            t = now()
+            p = presence(cfg)
+            verdict = decide(wait.event, wait.started, t, p, cfg)
+            if verdict == "expire":
+                remove_wait(key)
+                return
+            if verdict == "ping":
+                flush_due(cfg, t, p, sender)
+                return
+        except Exception as error:  # e.g. ioreg timing out after wake: try again next pass
+            log(f"waiter {key}: {error!r}; retrying")
         sleep(cfg.poll_seconds)
 
 
@@ -245,12 +254,23 @@ def flush_due(cfg, now: float, p: Presence, sender) -> None:
             sender(cfg, title, body, priority, click)
         except Exception as error:  # any failure must be visible, never silent
             log(f"send failed for {', '.join(w.key for w in due)}: {error!r}")
-            for w in due:
+            for w in _unchanged(due):
                 write_wait(dataclasses.replace(w, status="failed"))
             return
         log(f"sent: {title} | {body}")
-        for w in due:
+        for w in _unchanged(due):
             remove_wait(w.key)
+
+
+def _unchanged(waits: list) -> list:
+    """The waits whose files still hold the same token: a newer event that
+    landed during the send replaced its file and must be left alone."""
+    kept = []
+    for w in waits:
+        current = read_wait(w.key)
+        if current is not None and current.token == w.token:
+            kept.append(w)
+    return kept
 
 
 # ------------------------------------------------------------------ push
@@ -365,8 +385,9 @@ def claude_code_hook(stdin_text: str, env) -> None:
     event = claude_code_event(payload)
     if event is None or (event != "answered" and is_headless(payload, env)):
         return
+    tool = payload.get("tool_name", "") if payload.get("hook_event_name") in ("PermissionRequest", "PreToolUse", "PostToolUse") else ""
     handle_event(event, "claude-code", payload.get("session_id", ""), payload.get("cwd", ""),
-                 link=link_for("claude-code", payload))
+                 link=link_for("claude-code", payload), tool=tool)
 
 
 # ------------------------------------------------------------------- cli
@@ -414,7 +435,12 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "waiter":
         try:
-            run_waiter(args.key, args.token, load_config())
+            try:
+                cfg = load_config()
+            except Exception as error:  # still wait; the send will fail and say so
+                log(f"config unreadable, using defaults: {error!r}")
+                cfg = Config()
+            run_waiter(args.key, args.token, cfg)
         except Exception as error:
             log(f"waiter {args.key} crashed: {error!r}")
         return 0

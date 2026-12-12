@@ -19,8 +19,10 @@ reads the hook JSON on stdin (`hook_event_name`, `session_id`, `cwd`,
 | `PostToolUse` | answered |
 
 Claude Code has no single "you answered" event. Approving a permission or
-answering `AskUserQuestion` doesn't fire `UserPromptSubmit`, so any
-`PostToolUse` in the session (the agent running again) also ends its wait.
+answering `AskUserQuestion` doesn't fire `UserPromptSubmit`, so a
+`PostToolUse` also ends the session's wait: any tool for a finished turn,
+but for a permission or question only the tool it was waiting on, so a
+parallel sibling call finishing doesn't count as an answer.
 With no wait open that costs one file check (~50 ms).
 
 ## Unattended runs

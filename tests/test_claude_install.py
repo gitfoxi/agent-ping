@@ -35,6 +35,23 @@ class MappingTests(unittest.TestCase):
         self.assertIsNone(ap.claude_code_event({}))
 
 
+class ToolTests(unittest.TestCase):
+    def test_hook_passes_tool_name(self):  # review #2
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, ap.HOME_ENV: tmp, "AGENT_PING_DRY_RUN": "1", "AGENT_PING_FAKE_IDLE": "0", **DESKTOP_ENV}
+            run = lambda p: subprocess.run([sys.executable, str(ROOT / "agent_ping.py"), "claude-code"],
+                                           input=json.dumps(p), text=True, env=env, timeout=10)
+            base = {"session_id": "abc", "cwd": "/x/proj"}
+            run({**base, "hook_event_name": "PermissionRequest", "tool_name": "Bash"})
+            run({**base, "hook_event_name": "PostToolUse", "tool_name": "Read"})
+            self.assertTrue((Path(tmp) / "waits" / "claude-code-abc.json").exists())
+            run({**base, "hook_event_name": "PostToolUse", "tool_name": "Bash"})
+            self.assertFalse((Path(tmp) / "waits" / "claude-code-abc.json").exists())
+            run({**base, "hook_event_name": "PreToolUse", "tool_name": "AskUserQuestion"})
+            run({**base, "hook_event_name": "PostToolUse", "tool_name": "Read"})
+            self.assertTrue((Path(tmp) / "waits" / "claude-code-abc.json").exists())
+
+
 class HeadlessTests(unittest.TestCase):
     def test_desktop_and_terminal_are_attended(self):
         self.assertFalse(ap.is_headless({}, DESKTOP_ENV))

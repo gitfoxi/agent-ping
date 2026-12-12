@@ -139,6 +139,70 @@ class WaiterTests(HomeCase):
         self.assertEqual(sender.calls, [])
 
 
+class ReviewFixTests(HomeCase):
+    def test_wait_replaced_during_send_survives(self):  # review #1
+        self.event("finished")
+        key, token = self.spawned[0]
+
+        def sender(cfg, title, body, priority, click):
+            self.event("permission")  # a new event lands while the push is in flight
+
+        self.waiter(key, token, AWAY, Clock(ap.read_wait(key).started), sender)
+        survivor = ap.read_wait(key)
+        self.assertIsNotNone(survivor)
+        self.assertEqual(survivor.event, "permission")
+        self.assertEqual(survivor.status, "waiting")
+
+    def test_failed_send_does_not_clobber_newer_wait(self):  # review #1
+        self.event("finished")
+        key, token = self.spawned[0]
+
+        def sender(cfg, title, body, priority, click):
+            self.event("question")
+            raise OSError("down")
+
+        self.waiter(key, token, AWAY, Clock(ap.read_wait(key).started), sender)
+        self.assertEqual(ap.read_wait(key).event, "question")
+        self.assertEqual(ap.read_wait(key).status, "waiting")
+
+    def test_sibling_tool_does_not_clear_permission(self):  # review #2
+        self.event("permission", tool="Bash")
+        self.event("answered", tool="Read")
+        self.assertIsNotNone(ap.read_wait(ap.session_key("claude-code", "s1", "")))
+
+    def test_same_tool_clears_permission(self):  # review #2
+        self.event("permission", tool="Bash")
+        self.event("answered", tool="Bash")
+        self.assertEqual(ap.all_waits(), [])
+
+    def test_any_tool_clears_finished(self):  # review #2
+        self.event("finished")
+        self.event("answered", tool="Read")
+        self.assertEqual(ap.all_waits(), [])
+
+    def test_prompt_clears_permission(self):  # review #2
+        self.event("permission", tool="Bash")
+        self.event("answered")
+        self.assertEqual(ap.all_waits(), [])
+
+    def test_waiter_survives_presence_error(self):  # review #3
+        self.event("question")
+        key, token = self.spawned[0]
+        calls = []
+
+        def flaky(cfg):
+            calls.append(1)
+            if len(calls) == 1:
+                raise OSError("ioreg timed out")
+            return AWAY
+
+        sender = Recorder()
+        ap.run_waiter(key, token, ap.Config(), now=Clock(ap.read_wait(key).started).now,
+                      sleep=lambda s: None, presence=flaky, sender=sender)
+        self.assertEqual(len(sender.calls), 1)
+        self.assertIn("ioreg timed out", (Path(self.tmp.name) / "agent-ping.log").read_text())
+
+
 class CliTests(unittest.TestCase):
     def test_event_cli_never_fails(self):  # RF2
         old = os.environ.get(ap.HOME_ENV)
