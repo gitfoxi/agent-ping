@@ -294,9 +294,14 @@ def send_ntfy(cfg, title, body, priority, click) -> None:
         payload["click"] = click
     request = urllib.request.Request(cfg.server.rstrip("/") + "/", data=json.dumps(payload).encode(),
                                      headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(request, timeout=10) as response:  # raises on 4xx/5xx
-        if not 200 <= response.status < 300:
-            raise OSError(f"ntfy answered {response.status}")
+    import urllib.error
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            if not 200 <= response.status < 300:
+                raise OSError(f"ntfy answered {response.status}")
+    except urllib.error.HTTPError as error:
+        error.close()
+        raise OSError(f"ntfy answered {error.code}") from None
 
 
 SENDERS = {"ntfy": send_ntfy}
