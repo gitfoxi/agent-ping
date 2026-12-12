@@ -1,7 +1,7 @@
 # TODO
 
 - [ ] Live-check Claude Code on the real phone: walk away from a running agent (push ~3 min after it stops); leave a permission prompt open in one thread while working in another (push at ~5 min)
-- [ ] Install the Pi extension (`recipes/pi/README.md`) and check a permission/question dialog pings
+- [ ] Pi: check a permission/question dialog pings (extension installed 2026-12-12 as a symlink in ~/.pi/agent/extensions)
 - [ ] Thread links in pushes: find a source for Claude Code's Remote Control session URL, and whether Heeler (iPhone) takes a link to a session; then fill in `link_for` (see recipes/*/README.md)
 - [ ] Soft Gaze: have it leave a "sitting" marker file and set `sitting_marker` (change in soft-gaze)
 - [ ] Before publishing on GitHub: look at existing tools that do this, and say what agent-ping does differently
