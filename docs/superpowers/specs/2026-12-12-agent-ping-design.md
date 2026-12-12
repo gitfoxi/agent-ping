@@ -1,6 +1,6 @@
 # agent-ping design
 
-2026-12-12. Approved approach: A (one script, short-lived waiters).
+2026-12-12. Approved by Michael 2026-12-12. Approach: A (one script, short-lived waiters).
 
 ## Why
 

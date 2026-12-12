@@ -1,3 +1,3 @@
 # TODO
 
-- [ ] Design (brainstorm from docs/handoff.md): what counts as away, script shape (sender as a pluggable function), config, ntfy topic
+- [ ] Implement v1 per docs/superpowers/specs/2026-12-12-agent-ping-design.md
