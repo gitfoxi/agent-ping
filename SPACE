@@ -1,0 +1,2 @@
+# purpose: agent-ping — one script any agent harness's hook calls when it's my turn; it pushes an ntfy notification if I'm probably away from the computer
+zed       ~/projects/agent-ping
