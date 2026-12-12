@@ -325,6 +325,45 @@ def setup() -> None:
     print(f"or open {cfg.server}/{cfg.topic}")
 
 
+# ----------------------------------------------------------- claude code
+
+CLAUDE_EVENTS = {"Stop": "finished", "StopFailure": "failed", "PermissionRequest": "permission",
+                 "UserPromptSubmit": "answered", "PostToolUse": "answered"}
+
+
+def claude_code_event(payload: dict):
+    """Our event for a Claude Code hook payload, or None to ignore it."""
+    name = payload.get("hook_event_name")
+    if name == "PreToolUse":
+        return "question" if payload.get("tool_name") == "AskUserQuestion" else None
+    return CLAUDE_EVENTS.get(name)
+
+
+def is_headless(payload: dict, env) -> bool:
+    """True for runs nobody is attending (claude -p, SDK, scheduled tasks).
+
+    Evidence (2026-12-12): a desktop-app session has CLAUDE_CODE_ENTRYPOINT=claude-desktop
+    and CLAUDE_CODE_SESSION_ATTENDED=1; SDK/print runs use an sdk-* entrypoint.
+    """
+    if env.get("CLAUDE_CODE_SESSION_ATTENDED") == "0":
+        return True
+    return env.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk")
+
+
+def link_for(harness: str, payload: dict) -> str:
+    """A URL that opens this thread on the phone, or "" when none is known."""
+    return ""
+
+
+def claude_code_hook(stdin_text: str, env) -> None:
+    payload = json.loads(stdin_text)
+    event = claude_code_event(payload)
+    if event is None or (event != "answered" and is_headless(payload, env)):
+        return
+    handle_event(event, "claude-code", payload.get("session_id", ""), payload.get("cwd", ""),
+                 link=link_for("claude-code", payload))
+
+
 # ------------------------------------------------------------------- cli
 
 def _status(cfg) -> None:
@@ -349,6 +388,7 @@ def main(argv=None) -> int:
     wt = sub.add_parser("waiter", help="internal: the background waiter")
     wt.add_argument("key")
     wt.add_argument("token")
+    sub.add_parser("claude-code", help="Claude Code hook: reads the hook JSON on stdin")
     sub.add_parser("status", help="show presence and open waits")
     sub.add_parser("setup", help="create the config with a new random ntfy topic")
     sub.add_parser("test-push", help="send a test push")
@@ -360,6 +400,12 @@ def main(argv=None) -> int:
                          args.label, args.link)
         except Exception as error:
             log(f"event {args.event} from {args.harness} failed: {error!r}")
+        return 0
+    if args.cmd == "claude-code":
+        try:
+            claude_code_hook(sys.stdin.read(), os.environ)
+        except Exception as error:
+            log(f"claude-code hook failed: {error!r}")
         return 0
     if args.cmd == "waiter":
         try:

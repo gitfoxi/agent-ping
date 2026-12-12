@@ -67,6 +67,7 @@ class NtfyTests(unittest.TestCase):
         Handler.status = 200
         self.server = HTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
         self.cfg = ap.Config(topic="t123", server=f"http://127.0.0.1:{self.server.server_port}")
 
