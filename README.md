@@ -16,6 +16,24 @@ you left alone on purpose don't all go off when you lock the Mac. Pings that
 come due together arrive as one push. Design and reasons:
 `docs/superpowers/specs/2026-12-12-agent-ping-design.md`.
 
+## How it differs from other notifiers
+
+Plenty of tools ping you when a coding agent needs you (code-notify,
+anotifier, claude-code-ntfy, BlackFlare, many hook snippets). As of
+December 2026 none we found does these together:
+
+- **Pings only when you're away**: screen locked or idle for a few minutes,
+  not on every finished turn while you sit there.
+- **Notices an agent blocked in another thread**: if a permission request
+  or question sits unanswered for 5 min while you work elsewhere, it pings
+  anyway.
+- **One script for any harness**: Claude Code and Pi recipes included;
+  `AGENTS.md` tells an agent how to wire in another one.
+- **One push for several agents** waiting at once, and nothing running in
+  the background when no agent waits.
+
+It is macOS-only for now (it reads idle and lock state from `ioreg`).
+
 ## Setup
 
 ```bash
@@ -77,3 +95,7 @@ python3 -m unittest discover -s tests -v
   to add Telegram, and may be a project of its own.
 - **2026-12-12: short-lived waiters, no background service.** Nothing runs
   when no agent waits, so nothing can be dead when one does.
+
+## License
+
+MIT
