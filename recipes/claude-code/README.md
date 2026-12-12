@@ -41,3 +41,12 @@ Subagents fire `SubagentStop`, which isn't hooked.
 None. `~/projects/workspaces/hooks/claude-session-label.zsh` labels the
 Herdr terminal with the session id for `ws`, not a human-readable name.
 Pushes show the project folder instead.
+
+## Link to the thread (Remote Control)
+
+Not available yet (checked 2026-12-12). The hook payload and environment
+carry the session id (`CLAUDE_CODE_SESSION_ID`, and in the desktop app
+`CLAUDE_CODE_HOST_SESSION_ID=local_…`) but no Remote Control URL, and the
+desktop app's `remote-control-state.json` only holds per-folder
+environments, not per-session links. `link_for` returns "" until a source
+for the URL turns up.

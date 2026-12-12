@@ -34,3 +34,10 @@ Session id comes from `ctx.sessionManager.getSessionId()`, label from
 Checked: the extension loads in `pi --mode rpc` without errors. Not yet
 checked: a real turn end-to-end (Pi's default model is paid; do it in the
 live test).
+
+## Link to the thread (Herdr/Heeler)
+
+Not available yet (checked 2026-12-12). The Mac Herdr app
+(`~/Applications/Herdr.app`, `dev.herdr.app`) declares no URL scheme, and
+Heeler's Pi extension contains no session URLs. Whether Heeler on the iPhone
+accepts a link to a session is unknown; it couldn't be checked from the Mac.
