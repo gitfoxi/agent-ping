@@ -255,16 +255,74 @@ def flush_due(cfg, now: float, p: Presence, sender) -> None:
 
 # ------------------------------------------------------------------ push
 
+EVENT_WORDS = {"finished": "finished", "failed": "failed",
+               "permission": "needs permission", "question": "asked a question"}
+HARNESS_NAMES = {"claude-code": "Claude Code", "pi": "Pi", "zed": "Zed"}
+
+
+def _where(w: Wait) -> str:
+    project = os.path.basename(w.cwd.rstrip("/")) or w.cwd or "?"
+    return f"{project} · {w.label}" if w.label else project
+
+
 def format_push(waits: list, now: float) -> tuple:
-    body = "\n".join(f"{w.harness} {w.cwd} {w.event}" for w in waits)
-    return (f"{len(waits)} agents waiting", body, 3, "")
+    """(title, body, priority, click) for one push covering every wait given."""
+    def name(w):
+        return HARNESS_NAMES.get(w.harness, w.harness)
+
+    def minutes(w):
+        return int((now - w.started) // 60)
+
+    priority = max(4 if w.event in BLOCKED else 3 for w in waits)
+    links = [w.link for w in waits if w.link]
+    click = links[0] if len(links) == 1 else ""
+    if len(waits) == 1:
+        w = waits[0]
+        return (f"{name(w)} · {_where(w)}", f"{EVENT_WORDS[w.event]} · waiting {minutes(w)} min",
+                priority, click)
+    body = "\n".join(f"{name(w)} · {_where(w)} · {EVENT_WORDS[w.event]} · {minutes(w)} min" for w in waits)
+    return (f"{len(waits)} agents waiting", body, priority, click)
+
+
+def send_ntfy(cfg, title, body, priority, click) -> None:
+    """Publish through ntfy's JSON API (UTF-8 safe, unlike headers)."""
+    if not cfg.topic:
+        raise ValueError("no ntfy topic configured: run `agent_ping.py setup`")
+    import urllib.request
+    payload = {"topic": cfg.topic, "title": title, "message": body, "priority": priority, "tags": ["robot"]}
+    if click:
+        payload["click"] = click
+    request = urllib.request.Request(cfg.server.rstrip("/") + "/", data=json.dumps(payload).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(request, timeout=10) as response:  # raises on 4xx/5xx
+        if not 200 <= response.status < 300:
+            raise OSError(f"ntfy answered {response.status}")
+
+
+SENDERS = {"ntfy": send_ntfy}
 
 
 def send(cfg, title, body, priority, click) -> None:
     if os.environ.get("AGENT_PING_DRY_RUN") == "1":
-        log(f"DRY RUN: {title} | {body}")
+        log(f"DRY RUN: {title} | {body}" + (f" | {click}" if click else ""))
         return
-    raise NotImplementedError("ntfy sender comes in task 3")
+    SENDERS[cfg.sender](cfg, title, body, priority, click)
+
+
+def setup() -> None:
+    path = config_path()
+    if path.exists():
+        print(f"{path} already exists; leaving it alone.")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cfg = Config(topic="agent-ping-" + secrets.token_urlsafe(24))
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(dataclasses.asdict(cfg), f, indent=2)
+        f.write("\n")
+    print(f"wrote {path} (mode 600)")
+    print(f"In the ntfy app, subscribe to this topic (keep it secret):\n  {cfg.topic}")
+    print(f"or open {cfg.server}/{cfg.topic}")
 
 
 # ------------------------------------------------------------------- cli
@@ -292,6 +350,8 @@ def main(argv=None) -> int:
     wt.add_argument("key")
     wt.add_argument("token")
     sub.add_parser("status", help="show presence and open waits")
+    sub.add_parser("setup", help="create the config with a new random ntfy topic")
+    sub.add_parser("test-push", help="send a test push")
     args = parser.parse_args(argv)
 
     if args.cmd == "event":
@@ -309,6 +369,11 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "status":
         _status(load_config())
+    if args.cmd == "setup":
+        setup()
+    if args.cmd == "test-push":
+        send(load_config(), "agent-ping test", "If you can read this, pushes work.", 3, "")
+        print("sent")
     return 0
 
 
