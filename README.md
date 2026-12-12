@@ -90,7 +90,7 @@ python3 -m unittest discover -s tests -v
 - **2026-12-12: ntfy first, behind a pluggable sender.** ntfy fits a
   one-way ping with the least setup per machine (one HTTPS POST, no
   account). Sending lives in its own small function so another channel,
-  such as the Telegram bot already in the Keychain, can be added later.
+  such as a Telegram bot, can be added later.
   Two-way replies (answering an agent from the phone) would be the reason
   to add Telegram, and may be a project of its own.
 - **2026-12-12: short-lived waiters, no background service.** Nothing runs

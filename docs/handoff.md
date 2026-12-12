@@ -24,7 +24,7 @@ separate battle each time. Goal: build it once and make adding a harness easy.
   backs up first and marks its own entries for clean removal — a pattern to reuse.
 - `~/.claude/settings.json` also has a Notification hook with an osascript
   banner, and iTerm2's `it2 handle-agent-hook` on most events.
-- No ntfy setup on the Mac yet. The old iOS topic (`claudecode-34…`) is
+- No ntfy setup on the Mac yet. The old iOS topic is
   truncated in the app; plan is a new long random topic. A topic name is
   effectively a password, so keep it out of the repo.
 
