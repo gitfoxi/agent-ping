@@ -31,9 +31,9 @@ Evidence (Pi 1.8.0 docs, `docs/extensions.md` in the installed package):
 Session id comes from `ctx.sessionManager.getSessionId()`, label from
 `pi.getSessionName()` (set with `/name`).
 
-Checked: the extension loads in `pi --mode rpc` without errors. Not yet
-checked: a real turn end-to-end (Pi's default model is paid; do it in the
-live test).
+Checked 2026-12-12: one real turn in `pi --mode rpc` with the extension
+loaded logged `Pi · <folder> | finished`. Not checked yet: permission and
+question dialogs (they need an extension that shows one).
 
 ## Link to the thread (Herdr/Heeler)
 

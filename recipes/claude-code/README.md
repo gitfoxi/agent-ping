@@ -32,9 +32,10 @@ Evidence from a desktop-app session on 2026-12-12: the hook's environment
 has `CLAUDE_CODE_ENTRYPOINT=claude-desktop` and
 `CLAUDE_CODE_SESSION_ATTENDED=1`. agent-ping treats
 `CLAUDE_CODE_SESSION_ATTENDED=0` or an `sdk-*` entrypoint as unattended.
-Not yet checked against a real `claude -p` run or a scheduled task (doing so
-costs a model call); if one pings anyway, look at its environment in a
-capture hook and adjust `is_headless`.
+Checked 2026-12-12 with a capture hook on a real `claude -p` turn: it runs
+with `CLAUDE_CODE_ENTRYPOINT=sdk-cli` and `CLAUDE_CODE_SESSION_ATTENDED=0`,
+and agent-ping recorded no wait. Scheduled tasks not checked yet; if one
+pings, look at its environment in a capture hook and adjust `is_headless`.
 
 Subagents fire `SubagentStop`, which isn't hooked.
 
